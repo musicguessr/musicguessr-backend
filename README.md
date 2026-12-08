@@ -48,7 +48,7 @@ Optional. Every structured log line is JSON (`log/slog` with `slog.NewJSONHandle
 
 ### YouTube
 
-YouTube search/metadata/playlist lookups shell out to `yt-dlp` (see `internal/youtube/ytdlp.go`) — no configuration required, but the `python3.13` interpreter and the `yt-dlp` package (installed via `PYTHONPATH`, see the Dockerfile) must be present on `PATH`.
+YouTube search/metadata/playlist lookups shell out to `yt-dlp` (see `internal/youtube/ytdlp.go`) — no configuration required, but `python3` 3.11 or newer (3.15 in the Docker image) and the `yt-dlp` package (installed via `PYTHONPATH`, see the Dockerfile) must be present on `PATH`.
 
 ### Metadata cache
 

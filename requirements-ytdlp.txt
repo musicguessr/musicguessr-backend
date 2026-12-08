@@ -2,6 +2,6 @@
 # rebuild can't silently pick up a different release; Dependabot (pip,
 # daily) proposes updates. Installed without extras, as before — none of its
 # optional dependencies are needed for search/metadata lookups.
-yt-dlp==2026.8.19 \
-    --hash=sha256:1d57897e94c6665a0a6f9bc54b34e584284e32c034ffab3a7df25d8f7b24eedf \
-    --hash=sha256:9e213e48cea35c66b378e4447903f118f6392a5fa380a2b6d7070ec86f4e0af1
+yt-dlp==2026.12.6 \
+    --hash=sha256:68889fa4cd4a5fc89487cd0c53bb7e33ec1ec8213df249604a6a6bb7adde1992 \
+    --hash=sha256:3001cfa50c0f272c708a4c4b309fbfd0548334ae85b09d5488e338d878c62a75
