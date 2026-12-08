@@ -284,3 +284,33 @@ func TestSearchCacheKey_UnchangedByMatchFolding(t *testing.T) {
 		t.Errorf("searchCacheKey = %q, want %q", got, want)
 	}
 }
+
+// Titles made only of 1–2 letter words used to score 0 against every video
+// (production: Dolly Parton "9 to 5" failed 6 times, Jovanotti "A Te",
+// Patricio Rey "Ji Ji Ji").
+func TestScoreMatch_ShortWordTitles(t *testing.T) {
+	cases := []struct {
+		name, video, artist, title string
+		wantMatch                  bool
+	}{
+		{"digits and short word", "Dolly Parton - 9 to 5 (Official Video)", "Dolly Parton", "9 to 5", true},
+		{"two short words", "Jovanotti - A Te", "Jovanotti", "A Te", true},
+		{"repeated short word", "Patricio Rey y sus Redonditos de Ricota - Ji Ji Ji", "Patricio Rey y sus Redonditos de Ricota", "Ji Ji Ji", true},
+		{"dotted date title", "Golden Life - 24.11.94", "Golden Life", "24.11.94 - Wersja Akustyczna", true},
+		{"reversed short title is not the same song", "Dolly Parton - 5 to 9", "Dolly Parton", "9 to 5", false},
+		{"fewer repeats of a short word", "Patricio Rey y sus Redonditos de Ricota - Ji", "Patricio Rey y sus Redonditos de Ricota", "Ji Ji Ji", false},
+		{"artist sharing only one word", "Golden Earring - 24.11.94", "Golden Life", "24.11.94 - Wersja Akustyczna", false},
+		{"one of several artists is enough", "Wencke Myhre - 9 to 5", "Wencke Myhre, Gunter Gabriel", "9 to 5", true},
+		{"short title, wrong artist is rejected", "Some Other Band - 9 to 5 cover mix", "Dolly Parton", "9 to 5", false},
+		{"short title, unrelated video", "How to cook a 5 minute egg", "Dolly Parton", "9 to 5", false},
+	}
+	for _, tc := range cases {
+		got := scoreMatch(tc.video, tc.artist, tc.title, false)
+		if tc.wantMatch && got < 7 {
+			t.Errorf("%s: score %d, want >= 7", tc.name, got)
+		}
+		if !tc.wantMatch && got >= 7 {
+			t.Errorf("%s: score %d, want < 7", tc.name, got)
+		}
+	}
+}
