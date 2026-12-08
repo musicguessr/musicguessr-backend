@@ -235,8 +235,21 @@ func scoreMatch(videoTitle, artist, title string, relaxed bool) int {
 	titleWords := meaningfulWords(normCore)
 	artistWords := meaningfulWords(normArtist)
 
+	// A title made only of 1–2 letter words ("9 to 5", "A Te", "Ji Ji Ji",
+	// "24.11.94") has nothing left after meaningfulWords and could never
+	// match. Compare on all its words instead, but then also require the
+	// artist to appear in the video title: such tiny words match almost any
+	// video on their own.
+	shortTitle := false
 	if len(titleWords) == 0 {
-		return 0
+		titleWords = strings.Fields(normCore)
+		if len(titleWords) == 0 {
+			return 0
+		}
+		shortTitle = true
+		if len(artistWords) == 0 {
+			artistWords = strings.Fields(normArtist)
+		}
 	}
 
 	matched := 0
@@ -253,11 +266,16 @@ func scoreMatch(videoTitle, artist, title string, relaxed bool) int {
 	score := int(ratio * 10) // 7–10
 
 	// Bonus for artist match
+	artistMatched := false
 	for _, w := range artistWords {
 		if vidWords[w] {
 			score += 2
+			artistMatched = true
 			break
 		}
+	}
+	if shortTitle && !artistMatched {
+		return 0
 	}
 
 	// Bonus for official upload markers — each matching marker adds +1 (max +3 total).

@@ -43,6 +43,17 @@ var (
 	cardIDSegmentRe = regexp.MustCompile(`^\d+$`)
 )
 
+// legacyDeckByLang maps the language segment of an older, deck-less card URL
+// ("hitstergame.com/de/00250") to the gameset SKU of that language's first
+// "Hitster Original" edition (308 cards). Production logs showed these URLs
+// being scanned in de/nl/fr and rejected. The mapping is inferred from the
+// gameset database (same card range), not confirmed against a physical card.
+var legacyDeckByLang = map[string]string{
+	"de": "aaaa0002",
+	"nl": "aaaa0001",
+	"fr": "aaaa0004",
+}
+
 // parseHitsterURL extracts the {deckId}/{cardId} segments from a
 // hitstergame.com/{lang}/{deckId}/{cardId} URL. It parses the URL properly
 // and checks the host exactly, rather than matching "hitstergame.com/..." as
@@ -72,6 +83,13 @@ func parseHitsterURL(rawURL string) (deckID, cardID string, err error) {
 		return "", "", fmt.Errorf("not a valid Hitster URL")
 	}
 	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(parts) == 2 {
+		// Older cards encode only {lang}/{cardId}, with no deck segment.
+		if deck, ok := legacyDeckByLang[strings.ToLower(parts[0])]; ok && cardIDSegmentRe.MatchString(parts[1]) {
+			return deck, parts[1], nil
+		}
+		return "", "", fmt.Errorf("not a valid Hitster URL")
+	}
 	if len(parts) < 3 {
 		return "", "", fmt.Errorf("not a valid Hitster URL")
 	}

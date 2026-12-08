@@ -61,6 +61,8 @@ func TestResolve(t *testing.T) {
 	r := &Resolver{lookup: map[string]string{
 		"testdeck:00042": "spotify_track_abc",
 		"testdeck:00001": "spotify_track_xyz",
+		"aaaa0002:00250": "legacy_de",
+		"aaaa0001:00300": "legacy_nl",
 	}}
 
 	tests := []struct {
@@ -126,6 +128,26 @@ func TestResolve(t *testing.T) {
 		{
 			name:    "spoofed host with hitstergame.com followed by attacker suffix",
 			url:     "https://hitstergame.com.evil.tld/en/TESTDECK/42",
+			wantErr: true,
+		},
+		{
+			name: "legacy deck-less URL maps to the language's original deck",
+			url:  "www.hitstergame.com/de/00250",
+			want: "legacy_de",
+		},
+		{
+			name: "legacy deck-less URL, nl",
+			url:  "https://www.hitstergame.com/nl/00300",
+			want: "legacy_nl",
+		},
+		{
+			name:    "legacy deck-less URL in an unmapped language",
+			url:     "www.hitstergame.com/pl/00250",
+			wantErr: true,
+		},
+		{
+			name:    "two-segment URL with a non-numeric card",
+			url:     "www.hitstergame.com/de/AB1",
 			wantErr: true,
 		},
 		{
