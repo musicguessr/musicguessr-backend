@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode"
 )
 
 //go:embed filters.json
@@ -201,6 +202,9 @@ func scoreMatch(videoTitle, artist, title string, relaxed bool) int {
 	normTitle := normalizeForMatch(title)
 	normArtist := normalizeForMatch(artist)
 	normCore := normalizeForMatch(coreTitle(title))
+	// Shortness is judged before the extended folding can lengthen a word
+	// ("Þú" -> "thu" must still count as a one-/two-letter title).
+	coreIsShort := len(meaningfulWords(normalizeMatch(coreTitle(title), false))) == 0
 
 	if !relaxed {
 		// Disqualify non-original versions unless the original title/artist itself contains the marker
@@ -242,7 +246,7 @@ func scoreMatch(videoTitle, artist, title string, relaxed bool) int {
 	// video title ("5 to 9" is not "9 to 5", "Ji" is not "Ji Ji Ji") and the
 	// whole artist name (any one of a comma-separated list) must appear too.
 	shortTitle := false
-	if len(titleWords) == 0 {
+	if coreIsShort || len(titleWords) == 0 {
 		if normCore == "" {
 			return 0
 		}
@@ -340,6 +344,22 @@ var diacritics = strings.NewReplacer(
 	"ñ", "n", "ç", "c", "ß", "ss",
 )
 
+// matchDiacritics folds letters the base table above doesn't know (Romanian,
+// Nordic, Czech/Slovak, Baltic, Turkish, Icelandic, macrons). Used only by
+// normalizeForMatch: normalize() builds the persistent cache key and
+// normalizeForQuery the search query, and both must stay exactly as they were.
+// Seen in production: Spotify "Bună seara, iubite!" never matched the video
+// "Buna seara, iubite" because "ă" was not folded.
+var matchDiacritics = strings.NewReplacer(
+	"ă", "a", "ș", "s", "ş", "s", "ț", "t", "ţ", "t",
+	"å", "a", "æ", "ae", "ø", "o", "œ", "oe",
+	"š", "s", "č", "c", "ř", "r", "ž", "z", "ě", "e", "ů", "u", "ý", "y", "ÿ", "y",
+	"ď", "d", "ť", "t", "ň", "n", "ľ", "l", "ĺ", "l", "ŕ", "r", "đ", "d",
+	"ő", "o", "ű", "u", "ğ", "g", "ı", "i", "ð", "d", "þ", "th",
+	"ā", "a", "ē", "e", "ī", "i", "ō", "o", "ū", "u", "ė", "e", "į", "i", "ų", "u",
+	"ģ", "g", "ķ", "k", "ļ", "l", "ņ", "n",
+)
+
 var punct = strings.NewReplacer(
 	"-", " ", "_", " ", ".", " ", ",", " ", ":", " ", ";", " ",
 	"(", " ", ")", " ", "[", " ", "]", " ", "{", " ", "}", " ",
@@ -375,9 +395,25 @@ var (
 // builds the persistent cache key (searchCacheKey), which must not change or
 // every cached lookup whose title has an apostrophe or a dotted acronym would
 // be orphaned.
-func normalizeForMatch(s string) string {
+func normalizeForMatch(s string) string { return normalizeMatch(s, true) }
+
+// normalizeMatch is normalizeForMatch with the extended folding optional.
+// Folding "þ" to "th" or "æ" to "ae" lengthens words, so anything that asks
+// "is this word short?" must look at the unextended form (extended=false).
+func normalizeMatch(s string, extended bool) string {
 	s = strings.ToLower(s)
 	s = diacritics.Replace(s)
+	if extended {
+		// Drop combining marks first so decomposed spellings ("a" + U+0306)
+		// fold like their precomposed forms; the stdlib has no NFC.
+		s = strings.Map(func(r rune) rune {
+			if unicode.Is(unicode.Mn, r) {
+				return -1
+			}
+			return r
+		}, s)
+		s = matchDiacritics.Replace(s)
+	}
 	s = apostrophes.Replace(s)
 	s = dottedAcronym.ReplaceAllStringFunc(s, func(m string) string { return strings.ReplaceAll(m, ".", "") })
 	s = elision.ReplaceAllString(s, "$1")

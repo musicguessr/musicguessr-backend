@@ -661,9 +661,10 @@ func main() {
 		defer cancel()
 		r = r.WithContext(ctx)
 
+		legacyURL := resolver.IsLegacyURL(qrURL)
 		spotifyID, deckID, err := res.Resolve(qrURL)
 		if err != nil {
-			slog.Warn("resolve: card not found", "request_id", reqID, "session_id", sessionID, "url", qrURL, "err", err)
+			slog.Warn("resolve: card not found", "request_id", reqID, "session_id", sessionID, "url", qrURL, "legacy_url", legacyURL, "err", err)
 			writeJSON(w, http.StatusNotFound, errResponse{err.Error()})
 			return
 		}
@@ -790,7 +791,8 @@ func main() {
 		// yt-dlp run concurrently, so it tracks the slowest of them); youtube
 		// says whether the card will actually play on the YouTube provider.
 		slog.Info("resolve request", "request_id", reqID, "session_id", sessionID, "spotify_id", spotifyID, "artist", resp.Artist, "title", resp.Title, "year", resp.Year,
-			"duration_ms", time.Since(start).Milliseconds(), "youtube", resp.YouTubeVideoID != "")
+			"duration_ms", time.Since(start).Milliseconds(), "youtube", resp.YouTubeVideoID != "",
+			"legacy_url", legacyURL)
 
 		writeJSON(w, http.StatusOK, resp)
 	}))
