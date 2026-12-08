@@ -314,3 +314,19 @@ func TestScoreMatch_ShortWordTitles(t *testing.T) {
 		}
 	}
 }
+
+// Diacritics the base table lacked: either side may carry them or not.
+func TestScoreMatch_ExtendedDiacritics(t *testing.T) {
+	cases := []struct{ video, artist, title string }{
+		{"Loredana - Buna seara, iubite", "Loredana, Ion Caramitru", "Bună seara, iubite!"},
+		{"Andra - Dragostea ramane", "Andra", "Dragostea rămâne"},
+		{"Håkan Hellström - Känn ingen sorg", "Hakan Hellstrom", "Känn ingen sorg"},
+		{"Bjørk - Hunter Official Video", "Bjork", "Hunter"},
+		{"Ceza - Holigan", "Ceza", "Holiğan"},
+	}
+	for _, tc := range cases {
+		if got := scoreMatch(tc.video, tc.artist, tc.title, false); got < 7 {
+			t.Errorf("%q vs %q - %q: score %d, want >= 7", tc.video, tc.artist, tc.title, got)
+		}
+	}
+}

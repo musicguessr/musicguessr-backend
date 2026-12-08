@@ -146,6 +146,11 @@ func TestResolve(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:    "french legacy URL is rejected until its deck is confirmed",
+			url:     "www.hitstergame.com/fr/00303",
+			wantErr: true,
+		},
+		{
 			name:    "two-segment URL with a non-numeric card",
 			url:     "www.hitstergame.com/de/AB1",
 			wantErr: true,
@@ -173,5 +178,18 @@ func TestResolve(t *testing.T) {
 				t.Errorf("got %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestIsLegacyURL(t *testing.T) {
+	for url, want := range map[string]bool{
+		"www.hitstergame.com/de/00250":          true,
+		"https://hitstergame.com/nl/00300":      true,
+		"www.hitstergame.com/de/aaaa0002/00250": false,
+		"":                                      false,
+	} {
+		if got := IsLegacyURL(url); got != want {
+			t.Errorf("IsLegacyURL(%q) = %v, want %v", url, got, want)
+		}
 	}
 }

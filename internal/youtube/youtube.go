@@ -340,6 +340,22 @@ var diacritics = strings.NewReplacer(
 	"ñ", "n", "ç", "c", "ß", "ss",
 )
 
+// matchDiacritics folds letters the base table above doesn't know (Romanian,
+// Nordic, Czech/Slovak, Baltic, Turkish, Icelandic, macrons). Used only by
+// normalizeForMatch: normalize() builds the persistent cache key and
+// normalizeForQuery the search query, and both must stay exactly as they were.
+// Seen in production: Spotify "Bună seara, iubite!" never matched the video
+// "Buna seara, iubite" because "ă" was not folded.
+var matchDiacritics = strings.NewReplacer(
+	"ă", "a", "ș", "s", "ş", "s", "ț", "t", "ţ", "t",
+	"å", "a", "æ", "ae", "ø", "o", "œ", "oe",
+	"š", "s", "č", "c", "ř", "r", "ž", "z", "ě", "e", "ů", "u", "ý", "y", "ÿ", "y",
+	"ď", "d", "ť", "t", "ň", "n", "ľ", "l", "ĺ", "l", "ŕ", "r", "đ", "d",
+	"ő", "o", "ű", "u", "ğ", "g", "ı", "i", "ð", "d", "þ", "th",
+	"ā", "a", "ē", "e", "ī", "i", "ō", "o", "ū", "u", "ė", "e", "į", "i", "ų", "u",
+	"ģ", "g", "ķ", "k", "ļ", "l", "ņ", "n",
+)
+
 var punct = strings.NewReplacer(
 	"-", " ", "_", " ", ".", " ", ",", " ", ":", " ", ";", " ",
 	"(", " ", ")", " ", "[", " ", "]", " ", "{", " ", "}", " ",
@@ -378,6 +394,7 @@ var (
 func normalizeForMatch(s string) string {
 	s = strings.ToLower(s)
 	s = diacritics.Replace(s)
+	s = matchDiacritics.Replace(s)
 	s = apostrophes.Replace(s)
 	s = dottedAcronym.ReplaceAllStringFunc(s, func(m string) string { return strings.ReplaceAll(m, ".", "") })
 	s = elision.ReplaceAllString(s, "$1")

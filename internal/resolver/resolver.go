@@ -46,12 +46,31 @@ var (
 // legacyDeckByLang maps the language segment of an older, deck-less card URL
 // ("hitstergame.com/de/00250") to the gameset SKU of that language's first
 // "Hitster Original" edition (308 cards). Production logs showed these URLs
-// being scanned in de/nl/fr and rejected. The mapping is inferred from the
-// gameset database (same card range), not confirmed against a physical card.
+// being scanned in de/nl/fr and rejected. de and nl match the "Standard" games
+// listed by codeberg.org/mr-gray/webster; the URL shape itself is still not
+// confirmed against a physical card.
 var legacyDeckByLang = map[string]string{
-	"de": "aaaa0002",
-	"nl": "aaaa0001",
-	"fr": "aaaa0004",
+	"de": "aaaa0002", // confirmed "Standard" for de by codeberg.org/mr-gray/webster
+	"nl": "aaaa0001", // confirmed "Standard" for nl by the same list
+	// "fr" (aaaa0004) is deliberately left out until a real French card
+	// confirms it: a wrong guess plays the wrong song with no error, a missing
+	// entry just makes the scanner ignore the code as before.
+}
+
+// IsLegacyURL reports whether rawURL is one of the older deck-less card URLs
+// ("hitstergame.com/de/00250"), so resolve logs can show how often that path
+// is used.
+func IsLegacyURL(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	if u.Host == "" {
+		if u2, err2 := url.Parse("https://" + rawURL); err2 == nil {
+			u = u2
+		}
+	}
+	return len(strings.Split(strings.Trim(u.Path, "/"), "/")) == 2
 }
 
 // parseHitsterURL extracts the {deckId}/{cardId} segments from a
