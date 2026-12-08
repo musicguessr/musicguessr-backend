@@ -330,3 +330,45 @@ func TestScoreMatch_ExtendedDiacritics(t *testing.T) {
 		}
 	}
 }
+
+// Each group of the extended folding table, asserted directly so removing a
+// mapping fails here even when title coverage alone would still pass.
+func TestNormalizeForMatch_ExtendedFolding(t *testing.T) {
+	for in, want := range map[string]string{
+		"Bună":              "buna",
+		"Ștefan Țepeș":      "stefan tepes",
+		"Håkan":             "hakan",
+		"Bjørk":             "bjork",
+		"Ærø":               "aero",
+		"Dvořák Čapek Žíla": "dvorak capek zila",
+		"Þórr":              "thorr",
+		"Holiğan":           "holigan",
+		"Ōsaka Rīga":        "osaka riga",
+		"a\u0306 s\u0326":   "a s", // decomposed: base letter + combining mark
+	} {
+		if got := normalizeForMatch(in); got != want {
+			t.Errorf("normalizeForMatch(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// "Þú" folds to the 3-letter "thu"; it must still be treated as a short title
+// (full artist required), not slip past the artist check.
+func TestScoreMatch_FoldedShortTitleStillNeedsArtist(t *testing.T) {
+	if got := scoreMatch("Sigur Ros - Thu", "Sigur Rós", "Þú", false); got < 7 {
+		t.Errorf("right artist: score %d, want >= 7", got)
+	}
+	if got := scoreMatch("Some Other Band - Thu", "Sigur Rós", "Þú", false); got >= 7 {
+		t.Errorf("wrong artist: score %d, want < 7", got)
+	}
+}
+
+func TestScoreMatch_DecomposedAccents(t *testing.T) {
+	// "ă" written as "a" + U+0306 (combining breve) must match plain "a".
+	if got := scoreMatch("Loredana - Buna seara, iubite", "Loredana", "Bu\u006e\u0103 seara, iubite!", false); got < 7 {
+		t.Errorf("precomposed: score %d", got)
+	}
+	if got := scoreMatch("Loredana - Buna seara, iubite", "Loredana", "Buna\u0306 seara, iubite!", false); got < 7 {
+		t.Errorf("decomposed: score %d, want >= 7", got)
+	}
+}

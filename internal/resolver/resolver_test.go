@@ -63,6 +63,7 @@ func TestResolve(t *testing.T) {
 		"testdeck:00001": "spotify_track_xyz",
 		"aaaa0002:00250": "legacy_de",
 		"aaaa0001:00300": "legacy_nl",
+		"aaaa0004:00303": "legacy_fr", // seeded so re-adding the fr mapping would make the rejection test fail
 	}}
 
 	tests := []struct {
@@ -184,6 +185,9 @@ func TestResolve(t *testing.T) {
 func TestIsLegacyURL(t *testing.T) {
 	for url, want := range map[string]bool{
 		"www.hitstergame.com/de/00250":          true,
+		"www.hitstergame.com/fr/00303":          true, // counted even without a deck mapping
+		"https://evilhitstergame.com/de/00250":  false,
+		"https://example.com/de/00250":          false,
 		"https://hitstergame.com/nl/00300":      true,
 		"www.hitstergame.com/de/aaaa0002/00250": false,
 		"":                                      false,

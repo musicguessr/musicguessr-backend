@@ -57,22 +57,6 @@ var legacyDeckByLang = map[string]string{
 	// entry just makes the scanner ignore the code as before.
 }
 
-// IsLegacyURL reports whether rawURL is one of the older deck-less card URLs
-// ("hitstergame.com/de/00250"), so resolve logs can show how often that path
-// is used.
-func IsLegacyURL(rawURL string) bool {
-	u, err := url.Parse(rawURL)
-	if err != nil {
-		return false
-	}
-	if u.Host == "" {
-		if u2, err2 := url.Parse("https://" + rawURL); err2 == nil {
-			u = u2
-		}
-	}
-	return len(strings.Split(strings.Trim(u.Path, "/"), "/")) == 2
-}
-
 // parseHitsterURL extracts the {deckId}/{cardId} segments from a
 // hitstergame.com/{lang}/{deckId}/{cardId} URL. It parses the URL properly
 // and checks the host exactly, rather than matching "hitstergame.com/..." as
@@ -80,9 +64,42 @@ func IsLegacyURL(rawURL string) bool {
 // accepted spoofed hosts like "evilhitstergame.com/en/AB1/42" or
 // "hitstergame.com.evil.tld/...".
 func parseHitsterURL(rawURL string) (deckID, cardID string, err error) {
+	parts, err := hitsterPathParts(rawURL)
+	if err != nil {
+		return "", "", err
+	}
+	if len(parts) == 2 {
+		// Older cards encode only {lang}/{cardId}, with no deck segment.
+		if deck, ok := legacyDeckByLang[strings.ToLower(parts[0])]; ok && cardIDSegmentRe.MatchString(parts[1]) {
+			return deck, parts[1], nil
+		}
+		return "", "", fmt.Errorf("not a valid Hitster URL")
+	}
+	if len(parts) < 3 {
+		return "", "", fmt.Errorf("not a valid Hitster URL")
+	}
+	deck, card := parts[1], parts[2]
+	if !deckIDSegmentRe.MatchString(deck) || !cardIDSegmentRe.MatchString(card) {
+		return "", "", fmt.Errorf("not a valid Hitster URL")
+	}
+	return deck, card, nil
+}
+
+// IsLegacyURL reports whether rawURL is an older deck-less card URL
+// ("hitstergame.com/{lang}/{card}"), whether or not its language has a deck
+// mapping, so resolve logs can count every such scan, successful or not. The
+// host check is the same as parseHitsterURL's.
+func IsLegacyURL(rawURL string) bool {
+	parts, err := hitsterPathParts(rawURL)
+	return err == nil && len(parts) == 2 && cardIDSegmentRe.MatchString(parts[1])
+}
+
+// hitsterPathParts validates the host (exactly hitstergame.com or a
+// subdomain) and returns the path segments.
+func hitsterPathParts(rawURL string) ([]string, error) {
 	u, perr := url.Parse(rawURL)
 	if perr != nil {
-		return "", "", fmt.Errorf("not a valid Hitster URL")
+		return nil, fmt.Errorf("not a valid Hitster URL")
 	}
 	if u.Host == "" {
 		// Physical Hitster cards' QR codes encode scheme-less URLs
@@ -99,24 +116,9 @@ func parseHitsterURL(rawURL string) (deckID, cardID string, err error) {
 		host = h
 	}
 	if host != "hitstergame.com" && !strings.HasSuffix(host, ".hitstergame.com") {
-		return "", "", fmt.Errorf("not a valid Hitster URL")
+		return nil, fmt.Errorf("not a valid Hitster URL")
 	}
-	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
-	if len(parts) == 2 {
-		// Older cards encode only {lang}/{cardId}, with no deck segment.
-		if deck, ok := legacyDeckByLang[strings.ToLower(parts[0])]; ok && cardIDSegmentRe.MatchString(parts[1]) {
-			return deck, parts[1], nil
-		}
-		return "", "", fmt.Errorf("not a valid Hitster URL")
-	}
-	if len(parts) < 3 {
-		return "", "", fmt.Errorf("not a valid Hitster URL")
-	}
-	deck, card := parts[1], parts[2]
-	if !deckIDSegmentRe.MatchString(deck) || !cardIDSegmentRe.MatchString(card) {
-		return "", "", fmt.Errorf("not a valid Hitster URL")
-	}
-	return deck, card, nil
+	return strings.Split(strings.Trim(u.Path, "/"), "/"), nil
 }
 
 type card struct {
