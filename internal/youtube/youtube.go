@@ -237,19 +237,20 @@ func scoreMatch(videoTitle, artist, title string, relaxed bool) int {
 
 	// A title made only of 1–2 letter words ("9 to 5", "A Te", "Ji Ji Ji",
 	// "24.11.94") has nothing left after meaningfulWords and could never
-	// match. Compare on all its words instead, but then also require the
-	// artist to appear in the video title: such tiny words match almost any
-	// video on their own.
+	// match. Such tiny words match almost any video as an unordered set, so
+	// here the whole title must appear as a contiguous run of words in the
+	// video title ("5 to 9" is not "9 to 5", "Ji" is not "Ji Ji Ji") and the
+	// whole artist name (any one of a comma-separated list) must appear too.
 	shortTitle := false
 	if len(titleWords) == 0 {
-		titleWords = strings.Fields(normCore)
-		if len(titleWords) == 0 {
+		if normCore == "" {
+			return 0
+		}
+		if !containsPhrase(normVid, normCore) || !anyArtistPhrase(normVid, artist) {
 			return 0
 		}
 		shortTitle = true
-		if len(artistWords) == 0 {
-			artistWords = strings.Fields(normArtist)
-		}
+		titleWords = strings.Fields(normCore)
 	}
 
 	matched := 0
@@ -266,16 +267,15 @@ func scoreMatch(videoTitle, artist, title string, relaxed bool) int {
 	score := int(ratio * 10) // 7–10
 
 	// Bonus for artist match
-	artistMatched := false
 	for _, w := range artistWords {
 		if vidWords[w] {
 			score += 2
-			artistMatched = true
 			break
 		}
 	}
-	if shortTitle && !artistMatched {
-		return 0
+	if shortTitle {
+		// The whole artist name was already required above.
+		score += 2
 	}
 
 	// Bonus for official upload markers — each matching marker adds +1 (max +3 total).
@@ -292,6 +292,23 @@ func scoreMatch(videoTitle, artist, title string, relaxed bool) int {
 	score += officialBonus
 
 	return score
+}
+
+// containsPhrase reports whether phrase occurs in s as a contiguous run of
+// whole words. Both are expected to be normalized already.
+func containsPhrase(s, phrase string) bool {
+	return phrase != "" && strings.Contains(" "+s+" ", " "+phrase+" ")
+}
+
+// anyArtistPhrase reports whether the video title contains the full name of
+// at least one of the track's artists (Spotify joins several with commas).
+func anyArtistPhrase(normVid, artist string) bool {
+	for _, a := range strings.Split(artist, ",") {
+		if containsPhrase(normVid, normalizeForMatch(a)) {
+			return true
+		}
+	}
+	return false
 }
 
 func wordSet(s string) map[string]bool {

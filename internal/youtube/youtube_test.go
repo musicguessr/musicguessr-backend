@@ -297,6 +297,10 @@ func TestScoreMatch_ShortWordTitles(t *testing.T) {
 		{"two short words", "Jovanotti - A Te", "Jovanotti", "A Te", true},
 		{"repeated short word", "Patricio Rey y sus Redonditos de Ricota - Ji Ji Ji", "Patricio Rey y sus Redonditos de Ricota", "Ji Ji Ji", true},
 		{"dotted date title", "Golden Life - 24.11.94", "Golden Life", "24.11.94 - Wersja Akustyczna", true},
+		{"reversed short title is not the same song", "Dolly Parton - 5 to 9", "Dolly Parton", "9 to 5", false},
+		{"fewer repeats of a short word", "Patricio Rey y sus Redonditos de Ricota - Ji", "Patricio Rey y sus Redonditos de Ricota", "Ji Ji Ji", false},
+		{"artist sharing only one word", "Golden Earring - 24.11.94", "Golden Life", "24.11.94 - Wersja Akustyczna", false},
+		{"one of several artists is enough", "Wencke Myhre - 9 to 5", "Wencke Myhre, Gunter Gabriel", "9 to 5", true},
 		{"short title, wrong artist is rejected", "Some Other Band - 9 to 5 cover mix", "Dolly Parton", "9 to 5", false},
 		{"short title, unrelated video", "How to cook a 5 minute egg", "Dolly Parton", "9 to 5", false},
 	}
